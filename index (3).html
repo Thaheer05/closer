@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Closer: a game for two, miles apart</title>
+<meta name="claude:search" content="A romantic long-distance game for adult couples played over a video call. Both agree to a consent screen, share a code, then take turns at questions, sweet dares and draw-and-guess. Plum and rose card design.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#fbeef1;--card:#fff;--ink:#3b1230;--rose:#c2255c;--line:#e8c3d0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#241020;--card:#381a31;--ink:#fbe8ee;--rose:#ff7aa5;--line:#5b3150}}
+:root[data-theme=dark]{--bg:#241020;--card:#381a31;--ink:#fbe8ee;--rose:#ff7aa5;--line:#5b3150}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,serif}
+main{max-width:460px;margin:auto;padding:24px 18px;text-align:center}
+h1{font-size:2.4rem;margin:.2em 0;color:var(--rose)}
+section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}
+button,input{font:inherit;border-radius:99px;padding:11px 18px;margin:5px;border:1px solid var(--rose);background:none;color:var(--ink)}
+button{cursor:pointer}.go{background:var(--rose);color:var(--bg)}button:disabled{opacity:.4}
+label{display:block;text-align:left;margin:10px 0}
+canvas{width:100%;aspect-ratio:1;background:#fff;border-radius:16px;touch-action:none}
+#text{font-size:1.4rem;min-height:4em}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Closer</h1>
+<section id="consent">
+<p>A game for two adults. Start a video call first.</p>
+<input id="name" maxlength="20" placeholder="Your name" aria-label="Your name">
+<label><input type="checkbox"> We are both 18 or older.</label>
+<label><input type="checkbox"> We both freely want to play.</label>
+<label><input type="checkbox"> Either of us can skip or stop at any time, no reasons needed.</label>
+<label><input type="checkbox"> No recording or screenshots without a clear yes.</label>
+<p>Room code. One of you reads it out, the other types it in:</p>
+<input id="code" value="LOVE" aria-label="Shared code">
+<a id="wa" target="_blank" rel="noopener" style="display:block;margin:8px;color:var(--rose)">Invite on WhatsApp</a>
+<button class="go" id="start" disabled>I agree, join room</button>
+<p id="msg" role="status"></p>
+</section>
+<section id="game" hidden>
+<div id="levels"><button data-l="0" class="go">Sweet</button><button data-l="1">Flirty</button><button data-l="2">Sensual</button><button data-l="3">Slow burn</button></div>
+<p id="turn"></p><p id="text"></p>
+<div id="draw" hidden><button id="peek">Show secret word</button><canvas width="600" height="600"></canvas><button id="clear">Clear drawing</button></div>
+<button class="go" id="next">Next card</button><button id="stop">Stop game</button>
+</section>
+</main><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const D=[
+["What did you first notice about me?","Which memory of us do you replay most?","Describe our first day back together.","Dare: show me something near you that reminds you of us.","Dare: sing one line of a song for me.","What small thing do I do that makes you feel loved?","Dare: blow me your best kiss.","What should we cook together when we reunite?","Which song sounds like us?","What trip should we take first?","When did you know you loved me?"],
+["What outfit of mine can you not resist?","Tell me when you last blushed thinking of me.","Dare: give me your most tempting look for 10 seconds.","Dare: whisper something you have been wanting to tell me.","Where would you kiss me first when we meet?","What is my most attractive habit?","Dare: slow dance for one song, cameras on.","Plan our next date night, ending included.","Which photo of me do you keep going back to?","Flirt with me as if we just met.","What about my voice gets to you?"],
+["Describe the kiss you are saving for me, slowly.","What kind of touch do you miss most?","Close your eyes while I describe holding you.","What makes you feel most desired by me?","Dare: hold eye contact for 60 seconds without speaking.","Describe our reunion night, as romantic as you like.","Is there something new you would love us to try together? Only share what feels right.","Dare: tell me three things about me that drive you wild."],
+["Look at me on camera and say nothing for 20 seconds.","What about my touch do you miss tonight?","Tell me one thing you find irresistible about me.","Whisper how you will greet me at the door.","Describe the first hug when we meet, moment by moment.","Where will your hand be while we fall asleep together?","Dare: move close to the camera and say my name softly.","Finish this: the moment we are alone again, I want to…, keeping it sweet."]];
+const W=["rose","candle","wine glass","ring","heart lock","pillow","love letter","moon","perfume bottle","strawberry"];
+const $=s=>document.querySelector(s),boxes=[...document.querySelectorAll('[type=checkbox]')],names=['Sweet','Flirty','Sensual','Slow burn'];
+let db,ref,off,me='',room=null,shown='',word='';
+const say=t=>$('#msg').textContent=t;
+function ready(){$('#start').disabled=!(db&&$('#name').value.trim()&&boxes.every(x=>x.checked))}
+boxes.forEach(b=>b.onchange=ready);$('#name').oninput=ready;
+function makeRoom(code){let peer,conn,st=null,cb,host=false;const id='closer-couple-'+code;
+const snap=()=>({exists:!!st,data:()=>st});
+const emit=()=>{cb&&cb(snap());if(host&&conn&&conn.open)conn.send(st)};
+function open(){return new Promise((ok,no)=>{const t=setTimeout(()=>no(),15000),done=()=>{clearTimeout(t);ok()};
+peer=new Peer(id);peer.on('open',()=>{host=true;peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>c.close());return}conn=c;
+c.on('open',()=>c.send(st));c.on('data',d=>{st={...st,...d};emit()})});done()});
+peer.on('error',e=>{if(e.type!=='unavailable-id')return no(e);peer.destroy();peer=new Peer();peer.on('error',no);
+peer.on('open',()=>{conn=peer.connect(id,{reliable:true});conn.on('data',d=>{st=d;done();emit()});conn.on('close',()=>home('Disconnected. Join again.'))})})})}
+return{get:async()=>{await open();return snap()},set:async v=>{st=v;emit()},
+update:async v=>{if(host){st={...st,...v};emit()}else conn.send(v)},
+onSnapshot:f=>{cb=f;f(snap());return()=>{cb=null;setTimeout(()=>peer.destroy(),500)}}}}
+db=window.Peer?{doc:p=>makeRoom(p.split('/')[1])}:null;if(!db)say('Could not load online play. Check your internet and reload.');
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>15;h=Math.imul(h,2246822507);return(h^h>>>13)>>>0}
+function pick(a,i){const k=String(room.s);return[...a].sort((p,q)=>hash(k+p)-hash(k+q))[i%a.length]}
+function home(t){off&&off();off=null;room=null;shown='';$('#game').hidden=true;$('#consent').hidden=false;boxes.forEach(b=>b.checked=false);ready();say(t)}
+function render(){const{p,n,l,ask}=room;[...$('#levels').children].forEach((b,i)=>b.className=i===l?'go':'');
+$('#next').disabled=p.length<2;
+if(p.length<2){shown='';$('#draw').hidden=true;$('#turn').textContent='Room '+$('#code').value;$('#text').textContent='Waiting for your partner to join…';return}
+const key=n+'-'+l+'-'+(ask?ask.l+ask.by:'');if(key===shown)return;shown=key;
+const d=n%4==3,who=p[n%2],other=p[(n+1)%2];$('#draw').hidden=!d;$('#turn').textContent=`Card ${n+1}: ${who}’s turn`;
+if(d){word=pick(W,Math.floor(n/4));$('#peek').hidden=me!==who;$('#text').textContent=`${who} describes, ${other} draws and shows the camera.`;clear()}
+else $('#text').textContent=pick(D[l],n-Math.floor(n/4));
+if(ask)$('#turn').textContent+=ask.by===me?` · waiting for a yes to ${names[ask.l]}`:` · ${ask.by} asks for ${names[ask.l]}. Tap it if you agree.`}
+const save=c=>ref.update(c).catch(()=>{$('#turn').textContent='Could not save. Reload and join again.'});
+$('#start').onclick=async()=>{me=$('#name').value.trim();const code=$('#code').value.trim().replace(/\W/g,'');if(!code)return say('Enter a room code.');
+try{ref=db.doc('rooms/'+code);const s=await ref.get();let r=s.exists?s.data():null;
+if(!r||r.stopped)await ref.set({p:[me],n:0,l:0,ask:null,stopped:false,s:Date.now()});
+else if(!r.p.includes(me)){if(r.p.length>1)return say('That room is full. Try a new code.');await ref.update({p:[...r.p,me]})}
+$('#consent').hidden=true;$('#game').hidden=false;
+off=ref.onSnapshot(s=>{if(!s.exists)return;const r=s.data();if(r.stopped)return home('The game was stopped.');room=r;render()})}
+catch(e){home('Could not join. Check your internet, then try again.')}};
+$('#next').onclick=()=>save({n:room.n+1,ask:null});
+$('#stop').onclick=()=>{save({stopped:true})};
+$('#levels').onclick=e=>{const v=e.target.dataset.l;if(v==null||!room||room.p.length<2)return;const l=+v,a=room.ask;
+if(l<=room.l||(a&&a.l===l&&a.by!==me))save({l,ask:null});else save({ask:{l,by:me}})};
+$('#peek').onclick=()=>{$('#text').textContent='Describe it without saying: '+word;setTimeout(()=>$('#text').textContent='Word hidden. Keep describing!',4000)};
+const c=$('canvas'),x=c.getContext('2d');let on=false;
+function clear(){x.clearRect(0,0,600,600)}$('#clear').onclick=clear;
+function at(e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*600/r.height]}
+c.onpointerdown=e=>{on=true;c.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...at(e))};
+c.onpointermove=e=>{if(on){x.lineWidth=6;x.lineCap='round';x.strokeStyle='#c2255c';x.lineTo(...at(e));x.stroke()}};
+c.onpointerup=c.onpointercancel=()=>on=false;
+$('#code').value=new URLSearchParams(location.search).get('room')||Math.floor(100000+Math.random()*900000);
+function invite(){$('#wa').href='https://wa.me/?text='+encodeURIComponent('Play Closer with me: '+location.origin+location.pathname+'?room='+encodeURIComponent($('#code').value.trim()))}
+$('#code').oninput=invite;invite();ready();
+</script></body></html>
